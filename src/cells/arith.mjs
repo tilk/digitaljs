@@ -355,7 +355,7 @@ export const Gt = Compare.define('Gt', {
 });
 export const GtView = GateView;
 
-// Less than operator
+// Greater or equal operator
 export const Ge = Compare.define('Ge', {
     attrs: {
         oper: { text: '≥' }
@@ -629,21 +629,21 @@ export const LtConst = CompareConst.define('LtConst', {}, {
 });
 export const LtConstView = GateView;
 
-// Less than operator
+// Less or equal operator
 export const LeConst = CompareConst.define('LeConst', {}, {
     operSymbol: '≤',
     arithcomp: (i, j) => i <= j
 });
 export const LeConstView = GateView;
 
-// Less than operator
+// Greater than operator
 export const GtConst = CompareConst.define('GtConst', {}, {
     operSymbol: '>',
     arithcomp: (i, j) => i > j
 });
 export const GtConstView = GateView;
 
-// Less than operator
+// Greater or equal operator
 export const GeConst = CompareConst.define('GeConst', {}, {
     operSymbol: '≥',
     arithcomp: (i, j) => i >= j
