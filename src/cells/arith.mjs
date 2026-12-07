@@ -492,9 +492,19 @@ export const ShiftConst = OpConst.define('ShiftConst', {
             if (!data.in.isFullyDefined)
                 return { out: Vector3vl.xes(bits.out) };
             const am = data.in.toNumber(sgn.in);
-            const sig = Vector3vl.fromNumber(constant);
-            return { 
-                out: shiftHelp(sig, am * this.shiftdir, sig.bits, bits.out, constant < 0, sgn.out, fillx) 
+            // Cells fused by older versions of the transform (with x-fill, or
+            // a negative constant shifted logically) keep their old semantics.
+            if (fillx || (constant < 0 && !sgn.out)) {
+                const sig = Vector3vl.fromNumber(constant);
+                return {
+                    out: shiftHelp(sig, am * this.shiftdir, sig.bits, bits.out, constant < 0, sgn.out, fillx)
+                };
+            }
+            // Shift the constant as an integer: its sign determines the fill.
+            // One extra bit makes the top bit of the vector its sign bit.
+            const sig = Vector3vl.fromNumber(constant, BigInt(constant).toString(2).length + 1);
+            return {
+                out: shiftHelp(sig, am * this.shiftdir, sig.bits, bits.out, true, true, false)
             };
         } else {
             console.assert(isSafeInteger(constant));

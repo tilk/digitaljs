@@ -67,16 +67,56 @@ const arith_constant = new Map([
     ['Eq', 'EqConst'],
     ['Ne', 'NeConst']]);
 
+const shift_types = new Set(['ShiftLeft', 'ShiftRight']);
+const eq_types = new Set(['Eq', 'Ne']);
+// Cells whose operands keep their own signedness; in the others, both
+// operands are signed only when both inputs are signed.
+const own_sign_types = new Set(['Power', ...shift_types]);
+
+// Chooses the value stored in a fused *Const cell so that the fused cell
+// computes the same function as the original cell `dev`, whose input port
+// `cport` is driven by the constant vector `val` and `oport` is the other
+// input. Returns null if no constant gives the same function.
+function fusedConstant(dev, val, cport, oport) {
+    const bits = dev.bits || {};
+    const signed = dev.signed || {};
+    if (!shift_types.has(dev.type)) {
+        const sgn = Boolean(own_sign_types.has(dev.type)
+            ? signed[cport] : signed.in1 && signed.in2);
+        const constant = val.toBigInt(sgn);
+        // Equality cells compare the constant at the other input's width.
+        // A constant not representable at that width can't be fused.
+        if (eq_types.has(dev.type) &&
+            Vector3vl.fromNumber(constant, bits[oport] || 1).toBigInt(sgn) != constant)
+            return null;
+        return constant;
+    }
+    // Constant shift amount: only its value matters.
+    if (cport == 'in2') return val.toBigInt(Boolean(signed.in2));
+    // Constant shifted value: the fused cell shifts it as an integer.
+    // Bits shifted in from beyond the operand are x with fillx; no integer
+    // represents that.
+    if (dev.fillx) return null;
+    // The original cell shifts the operand extended to max(out, width) bits,
+    // filled further with the top bit (signed.out) or zeros; use the integer
+    // with that bit pattern. For unsigned operands it is just their value.
+    const ext = Math.max(0, (bits.out || 1) - val.bits);
+    const extended = val.concat(Vector3vl.make(ext, signed.in1 ? val.msb : -1));
+    return extended.toBigInt(Boolean(signed.out));
+}
+
 export function integrateArithConstant(model, dev, id) {
     if (!arith_constant.has(dev.type)) return false;
-    function help(inConnList, inConnList2, outConnList, sgn, in1, in2) {
+    // in1: port driven by the constant, in2: the other input port
+    function help(inConnList, inConnList2, outConnList, in1, in2) {
         if (inConnList.length != 1) return false;
         const inId = inConnList[0].from.id;
         const inDev = model.getDevice(inId);
         if (inDev.type != 'Constant') return false;
         const val = Vector3vl.fromBin(inDev.constant, inDev.constant.length);
         if (!val.isFullyDefined) return false;
-        const i = val.toBigInt(sgn);
+        const i = fusedConstant(dev, val, in1, in2);
+        if (i === null) return false;
         if (i > 999 || i < -99) return false;
         const newDev = util.cloneDeep(dev);
         if (newDev.bits) {
@@ -85,9 +125,9 @@ export function integrateArithConstant(model, dev, id) {
             delete newDev.bits[in2];
         }
         if (newDev.signed) {
-            // in Power, the operands keep their own signedness
-            newDev.signed.in = (dev.type == 'Power' ? newDev.signed[in2]
-                : newDev.signed[in1] && newDev.signed[in2]) || false;
+            newDev.signed.in = own_sign_types.has(dev.type)
+                ? Boolean(newDev.signed[in2])
+                : Boolean(newDev.signed[in1] && newDev.signed[in2]);
             delete newDev.signed[in1];
             delete newDev.signed[in2];
         }
@@ -111,8 +151,8 @@ export function integrateArithConstant(model, dev, id) {
     const outConnList = Object.values(model.outputPortConnectors(id, "out"));
     const in1ConnList = Object.values(model.inputPortConnectors(id, "in1"));
     const in2ConnList = Object.values(model.inputPortConnectors(id, "in2"));
-    return help(in1ConnList, in2ConnList, outConnList, dev.signed.in1, "in1", "in2") 
-        || help(in2ConnList, in1ConnList, outConnList, dev.signed.in2, "in2", "in1");
+    return help(in1ConnList, in2ConnList, outConnList, "in1", "in2")
+        || help(in2ConnList, in1ConnList, outConnList, "in2", "in1");
 }
 
 const gate_mergable = new Map([
