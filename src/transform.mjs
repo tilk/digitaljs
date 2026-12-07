@@ -220,7 +220,7 @@ export function makeBinaryMuxes(model, dev, id)
             const prevDev = model.getDevice(prevId);
             if (prevDev.type != "BusGroup") return false;
             groupIds.push(prevId);
-            if (!(groupDev.groups || []).every(x => x == 1)) return false;
+            if (!(prevDev.groups || []).every(x => x == 1)) return false;
             for (const conn of Object.values(model.inputConnectors(prevId))) {
                 if (!traverse(conn.from.id, baseNo)) return false;
             }
@@ -234,7 +234,7 @@ export function makeBinaryMuxes(model, dev, id)
         muxInputs[n] = Object.values(model.inputPortConnectors(id, "in" + n));
     if (srcsignal == undefined) return false;
     if (bits > 9) return false;
-    if (bits > 6 || Object.entries(mapping).length < 2**(dev.bits-1))
+    if (bits > 6 || Object.entries(mapping).length < 2**(bits-1))
         sparse = true;
     const outConnList = Object.values(model.outputPortConnectors(id, "out"));
     model.removeDevice(id);
