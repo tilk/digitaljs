@@ -381,7 +381,12 @@ const intToStringSign = (x, bits) => !isFinite(x) ? Array(bits).fill('x').join('
 
 const comparefun = f => (sgn1, sgn2) => s => ({ out: s.in1.isFullyDefined && s.in2.isFullyDefined ? Vector3vl.fromBool(f(parseIntSign(s.in1.toBin(), sgn1 && sgn2), parseIntSign(s.in2.toBin(), sgn1 && sgn2))) : Vector3vl.x });
 
-const arithfun = f => (sgn1, sgn2, bits) => s => ({ out: s.in1.isFullyDefined && s.in2.isFullyDefined ? Vector3vl.fromBin(intToStringSign(f(parseIntSign(s.in1.toBin(), sgn1 && sgn2), parseIntSign(s.in2.toBin(), sgn1 && sgn2)), bits)) : Vector3vl.xes(bits) });
+// `f` returns undefined when the result is undefined (all x)
+const arithfun = f => (sgn1, sgn2, bits) => s => {
+    if (!s.in1.isFullyDefined || !s.in2.isFullyDefined) return { out: Vector3vl.xes(bits) };
+    const r = f(parseIntSign(s.in1.toBin(), sgn1 && sgn2), parseIntSign(s.in2.toBin(), sgn1 && sgn2));
+    return { out: r === undefined ? Vector3vl.xes(bits) : Vector3vl.fromBin(intToStringSign(r, bits)) };
+};
 
 const arithfun1 = f => (sgn, bits) => s => ({ out: s.in.isFullyDefined ? Vector3vl.fromBin(intToStringSign(f(parseIntSign(s.in.toBin(), sgn)), bits)) : Vector3vl.xes(bits) });
 
@@ -454,9 +459,9 @@ describe.each([
 ["Addition", arithfun((a, b) => a + b)],
 ["Subtraction", arithfun((a, b) => a - b)],
 ["Multiplication", arithfun((a, b) => a * b)],
-["Division", arithfun((a, b) => b == 0 ? a : truncate(a / b))],
-["Modulo", arithfun((a, b) => b == 0 ? a : Math.sign(a) * (Math.abs(a) % Math.abs(b)))],
-["Power", arithfun((a, b) => a == 1 ? 1 : a == -1 ? (b % 2 ? -1 : 1) : b < 0 ? 0 : a ** b)],
+["Division", arithfun((a, b) => b == 0 ? undefined : truncate(a / b))],
+["Modulo", arithfun((a, b) => b == 0 ? undefined : Math.sign(a) * (Math.abs(a) % Math.abs(b)))],
+["Power", arithfun((a, b) => a == 1 ? 1 : a == -1 ? (b % 2 ? -1 : 1) : b < 0 ? (a == 0 ? undefined : 0) : a ** b)],
 ])('%s', (name, fun) => {
     describe.each([
     [false, false],

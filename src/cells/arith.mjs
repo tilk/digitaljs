@@ -7,6 +7,22 @@ function isSafeInteger(v) {
     return v <= Number.MAX_SAFE_INTEGER && v >= -Number.MAX_SAFE_INTEGER;
 }
 
+// Binary arithmetic operations on bigints, shared by the plain cells and the
+// cells fused with constants. `undefined` means the result is undefined
+// (all x), as for division by zero in Verilog.
+const addop = (i, j) => i + j;
+const subop = (i, j) => i - j;
+const mulop = (i, j) => i * j;
+const divop = (i, j) => j == 0n ? undefined : i / j;
+const modop = (i, j) => j == 0n ? undefined : i % j;
+const powop = (i, j) => j >= 0n ? i ** j
+    : i == 0n ? undefined : i == 1n ? 1n : i == -1n ? (j % 2n ? -1n : 1n) : 0n;
+
+// Converts the result of an arithmetic operation to a vector.
+function arithResult(v, bits) {
+    return v === undefined ? Vector3vl.xes(bits) : Vector3vl.fromNumber(v, bits);
+}
+
 // base class for arithmetic operations displayed with a circle
 export const Arith = Gate.define('Arith', {
     size: { width: 40, height: 40 },
@@ -95,7 +111,7 @@ export const Arith21 = Arith.define('Arith21', {
         if (!data.in1.isFullyDefined || !data.in2.isFullyDefined)
             return { out: Vector3vl.xes(bits.out) };
         return {
-            out: Vector3vl.fromNumber(this.arithop(
+            out: arithResult(this.arithop(
                     data.in1.toBigInt(sgn.in1 && sgn.in2),
                     data.in2.toBigInt(sgn.in1 && sgn.in2)), bits.out)
         };
@@ -229,7 +245,7 @@ export const Addition = Arith21.define('Addition', {
         oper: { text: '+' }
     }
 }, {
-    arithop: (i, j) => i + j
+    arithop: addop
 });
 export const AdditionView = GateView;
 
@@ -239,7 +255,7 @@ export const Subtraction = Arith21.define('Subtraction', {
         oper: { text: '-' }
     }
 }, {
-    arithop: (i, j) => i - j
+    arithop: subop
 });
 export const SubtractionView = GateView;
 
@@ -249,7 +265,7 @@ export const Multiplication = Arith21.define('Multiplication', {
         oper: { text: '×' }
     }
 }, {
-    arithop: (i, j) => i * j
+    arithop: mulop
 });
 export const MultiplicationView = GateView;
 
@@ -259,7 +275,7 @@ export const Division = Arith21.define('Division', {
         oper: { text: '÷' }
     }
 }, {
-    arithop: (i, j) => j == 0n ? i : i / j // as in IEEE Verilog
+    arithop: divop
 });
 export const DivisionView = GateView;
 
@@ -269,7 +285,7 @@ export const Modulo = Arith21.define('Modulo', {
         oper: { text: '%' }
     }
 }, {
-    arithop: (i, j) => j == 0n ? i : i % j // as in IEEE Verilog
+    arithop: modop
 });
 export const ModuloView = GateView;
 
@@ -279,7 +295,7 @@ export const Power = Arith21.define('Power', {
         oper: { text: '^' }
     }
 }, {
-    arithop: (i, j) => j >= 0n ? i ** j : i == 1n ? 1n : i == -1n ? (j % 2n ? -1n : 1n) : 0n
+    arithop: powop
 });
 export const PowerView = GateView;
 
@@ -432,13 +448,13 @@ export const ArithConst = OpConst.define('ArithConst', {
             return { out: Vector3vl.xes(bits.out) };
         if (this.get('leftOp'))
             return {
-                out: Vector3vl.fromNumber(this.arithop(
+                out: arithResult(this.arithop(
                     BigInt(constant),
                     data.in.toBigInt(sgn.in)), bits.out)
             }
         else
             return {
-                out: Vector3vl.fromNumber(this.arithop(
+                out: arithResult(this.arithop(
                     data.in.toBigInt(sgn.in), BigInt(constant)), bits.out)
             };
     },
@@ -547,42 +563,42 @@ export const EqCompareConst = BaseCompareConst.define('EqCompareConst', {}, {
 // Addition with constant
 export const AdditionConst = ArithConst.define('AdditionConst', {}, {
     operSymbol: '+',
-    arithop: (i, j) => i + j
+    arithop: addop
 });
 export const AdditionConstView = GateView;
 
 // Subtraction with constant
 export const SubtractionConst = ArithConst.define('SubtractionConst', {}, {
     operSymbol: '-',
-    arithop: (i, j) => i - j
+    arithop: subop
 });
 export const SubtractionConstView = GateView;
 
 // Multiplication with constant
 export const MultiplicationConst = ArithConst.define('MultiplicationConst', {}, {
     operSymbol: '×',
-    arithop: (i, j) => i * j
+    arithop: mulop
 });
 export const MultiplicationConstView = GateView;
 
 // Division with constant
 export const DivisionConst = ArithConst.define('DivisionConst', {}, {
     operSymbol: '÷',
-    arithop: (i, j) => j == 0n ? i : i / j // as in IEEE Verilog
+    arithop: divop
 });
 export const DivisionConstView = GateView;
 
 // Modulo with constant
 export const ModuloConst = ArithConst.define('ModuloConst', {}, {
     operSymbol: '%',
-    arithop: (i, j) => j == 0n ? i : i % j // as in IEEE Verilog
+    arithop: modop
 });
 export const ModuloConstView = GateView;
 
 // Power with constant
 export const PowerConst = ArithConst.define('PowerConst', {}, {
     operSymbol: '^',
-    arithop: (i, j) => j >= 0n ? i ** j : i == 1n ? 1n : i == -1n ? (j % 2n ? -1n : 1n) : 0n
+    arithop: powop
 });
 export const PowerConstView = GateView;
 
