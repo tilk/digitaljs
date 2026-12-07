@@ -85,7 +85,9 @@ export function integrateArithConstant(model, dev, id) {
             delete newDev.bits[in2];
         }
         if (newDev.signed) {
-            newDev.signed.in = (newDev.signed[in1] && newDev.signed[in2]) || false;
+            // in Power, the operands keep their own signedness
+            newDev.signed.in = (dev.type == 'Power' ? newDev.signed[in2]
+                : newDev.signed[in1] && newDev.signed[in2]) || false;
             delete newDev.signed[in1];
             delete newDev.signed[in2];
         }

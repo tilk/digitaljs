@@ -110,13 +110,17 @@ export const Arith21 = Arith.define('Arith21', {
         const sgn = this.get('signed');
         if (!data.in1.isFullyDefined || !data.in2.isFullyDefined)
             return { out: Vector3vl.xes(bits.out) };
+        const [sgn1, sgn2] = this.operandSigns(sgn);
         return {
             out: arithResult(this.arithop(
-                    data.in1.toBigInt(sgn.in1 && sgn.in2),
-                    data.in2.toBigInt(sgn.in1 && sgn.in2)), bits.out)
+                    data.in1.toBigInt(sgn1),
+                    data.in2.toBigInt(sgn2)), bits.out)
         };
     },
-    _operationHelpers: Arith.prototype._operationHelpers.concat(['arithop'])
+    // Signedness of the operands. In Verilog, arithmetic is signed only
+    // when all operands are signed.
+    operandSigns: sgn => [sgn.in1 && sgn.in2, sgn.in1 && sgn.in2],
+    _operationHelpers: Arith.prototype._operationHelpers.concat(['arithop', 'operandSigns'])
 });
 
 function shiftHelp(in1, am, bits_in, bits_out, sgn_in, sgn_out, fillx) {
@@ -295,7 +299,9 @@ export const Power = Arith21.define('Power', {
         oper: { text: '^' }
     }
 }, {
-    arithop: powop
+    arithop: powop,
+    // The exponent keeps its own signedness.
+    operandSigns: sgn => [sgn.in1, sgn.in2]
 });
 export const PowerView = GateView;
 
