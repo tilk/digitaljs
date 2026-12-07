@@ -382,9 +382,12 @@ const intToStringSign = (x, bits) => !isFinite(x) ? Array(bits).fill('x').join('
 const comparefun = f => (sgn1, sgn2) => s => ({ out: s.in1.isFullyDefined && s.in2.isFullyDefined ? Vector3vl.fromBool(f(parseIntSign(s.in1.toBin(), sgn1 && sgn2), parseIntSign(s.in2.toBin(), sgn1 && sgn2))) : Vector3vl.x });
 
 // `f` returns undefined when the result is undefined (all x)
-const arithfun = f => (sgn1, sgn2, bits) => s => {
+// By default, operands are signed only when both are signed. With
+// `ownSigns`, each operand keeps its own signedness (as in Power).
+const arithfun = (f, ownSigns = false) => (sgn1, sgn2, bits) => s => {
     if (!s.in1.isFullyDefined || !s.in2.isFullyDefined) return { out: Vector3vl.xes(bits) };
-    const r = f(parseIntSign(s.in1.toBin(), sgn1 && sgn2), parseIntSign(s.in2.toBin(), sgn1 && sgn2));
+    const s1 = ownSigns ? sgn1 : sgn1 && sgn2, s2 = ownSigns ? sgn2 : sgn1 && sgn2;
+    const r = f(parseIntSign(s.in1.toBin(), s1), parseIntSign(s.in2.toBin(), s2));
     return { out: r === undefined ? Vector3vl.xes(bits) : Vector3vl.fromBin(intToStringSign(r, bits)) };
 };
 
@@ -461,7 +464,7 @@ describe.each([
 ["Multiplication", arithfun((a, b) => a * b)],
 ["Division", arithfun((a, b) => b == 0 ? undefined : truncate(a / b))],
 ["Modulo", arithfun((a, b) => b == 0 ? undefined : Math.sign(a) * (Math.abs(a) % Math.abs(b)))],
-["Power", arithfun((a, b) => a == 1 ? 1 : a == -1 ? (b % 2 ? -1 : 1) : b < 0 ? (a == 0 ? undefined : 0) : a ** b)],
+["Power", arithfun((a, b) => a == 1 ? 1 : a == -1 ? (b % 2 ? -1 : 1) : b < 0 ? (a == 0 ? undefined : 0) : a ** b, true)],
 ])('%s', (name, fun) => {
     describe.each([
     [false, false],
